@@ -1,12 +1,7 @@
-# LastFM Iceberg Generator
+# Iceberg Chart Generator
 
-available on [lastfm-iceberg.dawdle.space/](https://lastfm-iceberg.dawdle.space/)
+Generate a downloadable iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz. More popular entries appear near the top.
 
-A iceberg image generator. Based on the original source code by [u/ente3000](https://www.reddit.com/r/lastfm/comments/knpsdm/while_waiting_for_2020s_lastyear_i_made_an/) on [reddit](https://www.reddit.com/r/lastfm/comments/knpsdm/while_waiting_for_2020s_lastyear_i_made_an/) (now deleted, but [archived](https://web.archive.org/web/20210103145600/https://www.reddit.com/r/lastfm/comments/knpsdm/while_waiting_for_2020s_lastyear_i_made_an/)).
+[Open the generator](https://iceberg.dawdle.space/)
 
-Added features:
-
-- removed need for a server (so this can be hosted indefinitely)
-- made the page look a bit nicer
-- don't count features as artists anymore
-- added image download
+This repository contains just the frontend, the backend lives in the main [dawdle.space](https://git.dawdle.space/dawdle/dawdle.space) repo.

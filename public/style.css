@@ -6,11 +6,19 @@
 	--color-background: #0e0e0e;
 	--color-panel: #212121;
 	--color-text: white;
-	--color-accent: #88ff84;
 	--color-lastfm: #ff0a0a;
-	--color-spinner-track: #2f2f2f;
+	--color-listenbrainz: #eb743b;
+	--color-accent: var(--color-lastfm);
+	--color-button: #c80b18;
+	--color-button-text: white;
 	--color-shadow: #000;
 	--chart-width: min(100%, 34rem, calc(57.3vh - 4.8rem));
+}
+
+:root:has(.title-provider option[value="listenbrainz"]:checked) {
+	--color-accent: var(--color-listenbrainz);
+	--color-button: var(--color-listenbrainz);
+	--color-button-text: var(--color-background);
 }
 
 @supports (height: 100dvh) {
@@ -32,6 +40,12 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
+	outline: 3px solid var(--color-text);
+	outline-offset: 3px;
+}
+
+textarea:focus-visible,
+summary:focus-visible {
 	outline: 3px solid var(--color-text);
 	outline-offset: 3px;
 }
@@ -78,9 +92,65 @@ main {
 	max-width: 30rem;
 }
 
-span.lastfm {
+.title-provider {
+	width: 7.5ch;
+	field-sizing: content;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-bottom: 1px dashed currentColor;
+	border-radius: 0;
+	background: var(--color-background);
+	color: var(--color-accent);
+	font: inherit;
 	font-weight: 400;
+	cursor: pointer;
+}
+
+.title-provider:has(option[value="listenbrainz"]:checked) {
+	width: 13ch;
+}
+
+@supports (field-sizing: content) {
+	.title-provider,
+	.title-provider:has(option[value="listenbrainz"]:checked) {
+		width: auto;
+	}
+}
+
+.title-provider option {
+	font-size: 1rem;
+}
+
+@supports (appearance: base-select) {
+	.title-provider,
+	.title-provider::picker(select) {
+		appearance: base-select;
+	}
+
+	.title-provider::picker(select) {
+		background: var(--color-panel);
+		border: 1px solid var(--color-accent);
+		border-radius: 0;
+	}
+
+	.title-provider::picker-icon {
+		align-self: center;
+		font-size: 0.5em;
+	}
+
+	.title-provider option {
+		padding: 0.4rem 0.6rem;
+	}
+}
+
+.title-provider option[value="lastfm"] {
 	color: var(--color-lastfm);
+}
+
+.title-provider option[value="listenbrainz"] {
+	color: var(--color-listenbrainz);
 }
 
 select {
@@ -89,6 +159,7 @@ select {
 
 input,
 select,
+textarea,
 button {
 	padding: 0.5rem 0.8rem;
 	margin: 0.4rem 0;
@@ -96,12 +167,12 @@ button {
 	background: var(--color-panel);
 	color: var(--color-text);
 	border: 1px solid var(--color-accent);
+	border-radius: 5px;
 }
 
-input[type="submit"],
 button {
-	background: var(--color-accent);
-	color: var(--color-panel);
+	background: var(--color-button);
+	color: var(--color-button-text);
 	border: none;
 	cursor: pointer;
 	padding: 0.5rem 1rem;
@@ -142,17 +213,41 @@ button {
 	width: 100%;
 }
 
-#form > .checkbox-label {
-	display: flex;
-	flex-direction: row;
+.advanced-settings {
+	text-align: left;
+}
+
+.advanced-settings summary {
+	cursor: pointer;
+	width: fit-content;
+}
+
+.advanced-settings textarea {
+	display: block;
 	width: 100%;
+	resize: vertical;
+}
+
+.advanced-settings small {
+	color: #aaa;
+}
+
+.advanced-settings .checkbox-label {
+	display: flex;
 	align-items: center;
-	justify-content: center;
 	gap: 0.75rem;
+	margin: 0.5rem 0;
 }
 
 #submit {
 	align-self: center;
+	position: relative;
+	display: grid;
+	grid-template-rows: 1lh;
+}
+
+#submit:disabled {
+	cursor: wait;
 }
 
 .site-links {
@@ -186,15 +281,33 @@ button {
 	border: 1px solid var(--color-accent);
 }
 
+.error-slot {
+	position: relative;
+	width: min(100%, 30rem);
+	height: 4lh;
+}
+
 #error {
-	display: none;
+	position: absolute;
+	inset: 0;
+	color: #aaa;
+	margin: 0;
+	overflow: auto;
+	scrollbar-gutter: stable both-edges;
+}
+
+:where(#error) a {
+	color: inherit;
 }
 
 .spinner {
-	width: 3rem;
-	aspect-ratio: 1;
-	border: 2px solid var(--color-spinner-track);
-	border-top-color: var(--color-accent);
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 1em;
+	height: 1em;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
 	border-radius: 50%;
 	animation: spin 0.8s linear infinite;
 }
@@ -226,14 +339,14 @@ button {
 }
 
 #results::after {
-	content: "lastfm-iceberg.dawdle.space";
+	content: "iceberg.dawdle.space";
 	position: absolute;
 	bottom: -3px;
 	left: -3px;
 	right: -3px;
 	padding: 0.4rem;
 	font-size: clamp(0.5rem, 1.45vw, 0.75rem);
-	background: var(--color-accent);
+	background: var(--color-text);
 	color: var(--color-background);
 	z-index: 1;
 }
@@ -328,7 +441,6 @@ button {
 		grid-template-columns: 1fr;
 	}
 
-	input[type="submit"],
 	button {
 		width: 100%;
 	}
@@ -407,7 +519,6 @@ noscript {
 		animation: none;
 	}
 
-	input[type="submit"],
 	button {
 		transition: none;
 	}

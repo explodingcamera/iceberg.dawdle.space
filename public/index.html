@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Last.fm Iceberg Chart Generator</title>
+    <title>Iceberg Chart Generator</title>
     <link
       rel="icon"
       href="./favicon-dark.svg"
@@ -14,27 +14,27 @@
       href="./favicon-light.svg"
       media="(prefers-color-scheme: dark)"
     />
-    <link rel="canonical" href="https://lastfm-iceberg.dawdle.space/" />
+    <link rel="canonical" href="https://iceberg.dawdle.space/" />
     <meta
       name="description"
-      content="Generate a Last.fm iceberg chart from your top artists, albums, or tracks, grouped by listener count. Free tool hosted on dawdle.space."
+      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
     />
     <meta
       property="og:description"
-      content="Generate an iceberg chart from your Last.fm top artists, albums, or tracks."
+      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
     />
-    <meta property="og:title" content="Last.fm Iceberg Chart Generator" />
+    <meta property="og:title" content="Iceberg Chart Generator" />
     <meta property="og:site_name" content="dawdle.space" />
-    <meta name="application-name" content="Last.fm Iceberg Chart Generator" />
-    <meta property="og:url" content="https://lastfm-iceberg.dawdle.space/" />
+    <meta name="application-name" content="Iceberg Chart Generator" />
+    <meta property="og:url" content="https://iceberg.dawdle.space/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Last.fm Iceberg Chart Generator" />
+    <meta name="twitter:title" content="Iceberg Chart Generator" />
     <meta
       name="twitter:description"
-      content="Generate an iceberg chart from your Last.fm top artists, albums, or tracks."
+      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
     />
-    <link rel="stylesheet" href="./style.css?v=3" />
+    <link rel="stylesheet" href="./style.css?v=12" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
       href="https://fonts.bunny.net/css?family=dm-mono:300,500"
@@ -45,9 +45,9 @@
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "Last.fm Iceberg Chart Generator",
-        "url": "https://lastfm-iceberg.dawdle.space/",
-        "description": "Generate a Last.fm iceberg chart from your top artists, albums, or tracks, grouped by listener count.",
+        "name": "Iceberg Chart Generator",
+        "url": "https://iceberg.dawdle.space/",
+        "description": "Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz.",
         "applicationCategory": "EntertainmentApplication",
         "operatingSystem": "Web",
         "isAccessibleForFree": true,
@@ -63,27 +63,39 @@
         }
       }
     </script>
-    <script type="module" src="./index.js"></script>
+    <script type="module" src="./index.js?v=3"></script>
   </head>
   <body>
     <main>
       <section id="form-screen" class="screen active" aria-labelledby="title">
         <h1 id="title" tabindex="-1">
-          <span class="lastfm">last.fm</span> iceberg chart generator
+          <select
+            class="title-provider"
+            name="provider"
+            form="form"
+            aria-label="Listening service"
+          >
+            <option value="lastfm" selected>Last.fm</option>
+            <option value="listenbrainz">ListenBrainz</option>
+          </select>
+          iceberg chart generator
         </h1>
         <p>
           Generate an
-          <a href="https://knowyourmeme.com/memes/iceberg-tiers-parodies"
+          <a
+            href="https://knowyourmeme.com/memes/iceberg-tiers-parodies"
+            target="_blank"
+            rel="noopener"
             >iceberg chart</a
           >
           based on your most played artists, albums or tracks and their
-          respective listener count.
+          popularity on Last.fm or ListenBrainz.
         </p>
         <form id="form">
           <fieldset>
             <legend class="visually-hidden">Chart source</legend>
             <label
-              >Last.fm username
+              >Username
               <input
                 name="user"
                 autocomplete="username"
@@ -93,7 +105,7 @@
               />
             </label>
             <label
-              >Data to plot
+              >Chart type
               <select name="mode">
                 <option value="artists" selected>Artists</option>
                 <option value="albums">Albums</option>
@@ -115,29 +127,30 @@
               </select>
             </label>
             <label
-              >Number of results
-              <input type="number" name="amount" min="5" max="100" value="25" />
+              >Chart size
+              <input type="number" name="amount" min="5" max="100" value="25" required />
             </label>
           </fieldset>
-          <label class="checkbox-label"
-            >Include guest appearances
-            <input type="checkbox" name="filter" />
-          </label>
-          <input id="submit" type="submit" value="Generate" />
+          <details class="advanced-settings">
+            <summary>Advanced options</summary>
+            <label class="checkbox-label">
+              <input type="checkbox" name="filter" />
+              Include guest appearances in artist charts
+            </label>
+            <label>
+              Exclude names
+              <textarea name="exclude" rows="2" maxlength="500" aria-describedby="exclude-help"></textarea>
+            </label>
+            <small id="exclude-help">Exact artist, album, or track names, one per line.</small>
+          </details>
+          <button id="submit" type="submit" aria-label="Generate chart">
+            <span>Generate</span>
+            <span class="spinner" aria-hidden="true" hidden></span>
+          </button>
         </form>
-        <p id="error" role="alert" tabindex="-1"></p>
-      </section>
-
-      <section
-        id="loading-screen"
-        class="screen"
-        aria-labelledby="message"
-        aria-live="polite"
-      >
-        <div class="spinner" aria-hidden="true"></div>
-        <p id="message" tabindex="-1">
-          Generating, please wait... This will take a few seconds.
-        </p>
+        <div class="error-slot">
+          <p id="error" role="alert"></p>
+        </div>
       </section>
 
       <section
@@ -165,8 +178,13 @@
     </main>
 
     <footer class="site-links">
-      <a href="https://dawdle.space/">hosted on dawdle.space</a>
-      <a href="https://github.com/explodingcamera/lastfm-iceberg"
+      <a href="https://dawdle.space/" target="_blank" rel="noopener"
+        >hosted on dawdle.space</a
+      >
+      <a
+        href="https://github.com/explodingcamera/lastfm-iceberg"
+        target="_blank"
+        rel="noopener"
         >source code</a
       >
     </footer>

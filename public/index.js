@@ -1,15 +1,15 @@
-import { snapdom } from "https://esm.sh/@zumer/snapdom@3.4.0";
-import { getData } from "./api.js";
+import { snapdom } from "https://esm.sh/@zumer/snapdom@3.8.3";
+import { getData } from "./api.js?v=3";
 
 if (document.location.host === "explodingcamera.github.io") {
-	document.location = "https://lastfm-iceberg.dawdle.space";
+	document.location = "https://iceberg.dawdle.space/";
 }
 
 const downloadJPG = () => {
 	const el = document.getElementById("results");
 
 	snapdom(el, { scale: 2 }).then((result) =>
-		result.download({ format: "jpg", filename: "lastfm-iceberg" }),
+		result.download({ format: "jpg", filename: "iceberg" }),
 	);
 };
 
@@ -22,82 +22,70 @@ const showScreen = (id) => {
 };
 
 const setError = (error) => {
-	document.getElementById("submit").disabled = false;
-	showScreen("form-screen");
 	const errorMessage = document.getElementById("error");
-	errorMessage.style.display = "block";
-	errorMessage.textContent = `Error: ${error}.\nTry disabling adblockers and refreshing the page, some adblockers block the last.fm API.`;
-	errorMessage.focus();
+	errorMessage.textContent = `Error: ${error.message}.`;
+	if (error.statsUrl) {
+		const link = document.createElement("a");
+		link.href = error.statsUrl;
+		link.textContent = "Open your ListenBrainz Stats tab";
+		link.target = "_blank";
+		link.rel = "noopener";
+		errorMessage.append(" ", link, ".");
+	}
 };
 
-const setSubmitted = () => {
-	document.getElementById("submit").disabled = true;
-	document.getElementById("error").style.display = "none";
-	showScreen("loading-screen");
-};
-
-const setSuccess = () => {
-	document.getElementById("submit").disabled = false;
-	showScreen("result-screen");
+const setLoading = (form, loading) => {
+	for (const control of form.elements) control.disabled = loading;
+	const button = form.elements.namedItem("submit");
+	button.firstElementChild.hidden = loading;
+	button.lastElementChild.hidden = !loading;
+	form.setAttribute("aria-busy", String(loading));
 };
 
 const handleBack = () => {
 	showScreen("form-screen");
 };
 
+const cleanDisplayName = (name) =>
+	name
+		.replace(/\s*[.:\-–—]?\s*\(Original[^)]*\)/gi, "")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+
 const handleSubmit = async (e) => {
 	e.preventDefault();
-	setSubmitted();
+	const form = e.currentTarget;
+	if (form.elements.namedItem("submit").disabled) return;
+	const options = Object.fromEntries(new FormData(form));
+	document.getElementById("error").textContent = "";
+	setLoading(form, true);
 
 	const results = document.getElementsByClassName("result");
-
-	for (const result of results) result.innerHTML = "";
-
-	const options = Object.fromEntries(
-		new FormData(document.getElementById("form")).entries(),
-	);
-
 	let data;
 	try {
 		data = await getData(options);
+		if (data.some((entry) => !results[entry.tier])) {
+			throw new Error("The chart service returned an invalid tier");
+		}
 	} catch (error) {
-		setError(error.message);
+		setError(error);
 		return;
+	} finally {
+		setLoading(form, false);
 	}
 
-	data = data.sort((x, y) => x[1] - y[1]).reverse();
-
-	const listeners = data.map((x) => x[1]);
-	const minListeners = Math.min(...listeners);
-	const maxListeners = Math.max(...listeners);
-	const listenerRange = maxListeners - minListeners;
-	const maxTier = results.length - 1;
-
-	data = data.map((x, i) => {
-		const rankRatio = data.length === 1 ? 0 : i / (data.length - 1);
-		const listenerRatio =
-			listenerRange === 0
-				? rankRatio
-				: 1 - (x[1] - minListeners) / listenerRange;
-		const tier = Math.round(
-			rankRatio * maxTier * 0.75 + listenerRatio * maxTier * 0.25,
-		);
-
-		return [x[0], Math.max(0, Math.min(maxTier, tier)), x[2]];
-	});
-
-	for (const element of data) {
-		if (Number.isNaN(element[1])) continue;
-
-		const result = results[element[1]];
+	for (const result of results) result.replaceChildren();
+	for (const { label, tier, url } of data) {
+		const result = results[tier];
 		const text = document.createElement("a");
-		text.appendChild(document.createTextNode(element[0]));
-		text.setAttribute("href", element[2]);
+		text.textContent = cleanDisplayName(label);
+		text.href = url;
+		text.target = "_blank";
+		text.rel = "noopener";
 		result.appendChild(text);
 	}
 
-	for (const element of results) element.innerHTML = element.innerHTML.trim();
-	setSuccess();
+	showScreen("result-screen");
 };
 
 window.addEventListener("load", () => {

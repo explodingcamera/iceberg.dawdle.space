@@ -50,7 +50,10 @@ const request = async (path, options) => {
 		...options,
 		signal: AbortSignal.timeout(8000),
 	});
-	if (response.status === 429) {
+	if (
+		response.status === 429 ||
+		response.headers.get("X-RateLimit-Remaining") === "0"
+	) {
 		const retryAfter = Number(
 			response.headers.get("X-RateLimit-Reset-In") ??
 				response.headers.get("Retry-After"),
@@ -60,9 +63,11 @@ const request = async (path, options) => {
 				? Math.ceil(retryAfter)
 				: 10;
 		retryAt = Math.max(retryAt, performance.now() + seconds * 1000);
-		throw new Error(
-			`ListenBrainz is rate limiting requests. Try again in ${seconds} seconds`,
-		);
+		if (response.status === 429) {
+			throw new Error(
+				`ListenBrainz is rate limiting requests. Try again in ${seconds} seconds`,
+			);
+		}
 	}
 	return response;
 };
@@ -81,15 +86,18 @@ export const getListenBrainzChart = async ({
 	}
 	const [collection, entity, nameField, linkType] = modes[mode];
 	const limit = Number(amount);
-	// Request enough stats once to support any chart size.
-	const params = new URLSearchParams({ range: ranges[period], count: 120 });
+	const count = limit + 20;
+	const params = new URLSearchParams({ range: ranges[period] });
 	const path = `stats/user/${encodeURIComponent(user)}/${collection}?${params}`;
 	const cachedStats = statsCache.get(path);
 	let items;
-	if (cachedStats?.expires > performance.now()) {
-		items = cachedStats.value;
+	if (
+		cachedStats?.expires > performance.now() &&
+		cachedStats.value.count >= count
+	) {
+		items = cachedStats.value.items;
 	} else {
-		const stats = await request(path);
+		const stats = await request(`${path}&count=${count}`);
 		if (stats.status === 204) {
 			if (period !== "overall") {
 				throw new Error(
@@ -108,7 +116,7 @@ export const getListenBrainzChart = async ({
 		items = data?.payload?.[collection.replace("-", "_")];
 		if (!Array.isArray(items))
 			throw new Error("ListenBrainz returned invalid statistics");
-		remember(statsCache, path, items, 16);
+		remember(statsCache, path, { items, count }, 16);
 	}
 	if (items.length === 0) {
 		throw new Error(
@@ -119,35 +127,38 @@ export const getListenBrainzChart = async ({
 	}
 
 	const mbidKey = `${entity}_mbid`;
-	const excluded = new Set(
-		exclude
-			.split("\n")
-			.map((name) => name.trim().toLowerCase())
-			.filter(Boolean),
-	);
-	const candidates = items
-		.flatMap((item) => {
-			const id = item?.[mbidKey];
-			const name = item?.[nameField];
-			if (
-				typeof id !== "string" ||
-				!mbidPattern.test(id) ||
-				typeof name !== "string"
-			) {
-				return [];
-			}
-			if (excluded.has(name.trim().toLowerCase())) return [];
-			if (mode === "artists") {
-				return !filter && name.includes(", ") ? [] : [{ id, label: name }];
-			}
-			if (
-				typeof item.artist_name !== "string" ||
-				excluded.has(item.artist_name.trim().toLowerCase())
-			)
-				return [];
-			return [{ id, label: `${item.artist_name} – ${name}` }];
-		})
-		.slice(0, limit + 20);
+	const exclusions = exclude.split("\n").flatMap((line) => {
+		const rule = line.trim();
+		const exact =
+			rule.length >= 2 && rule.startsWith('"') && rule.endsWith('"');
+		const text = (exact ? rule.slice(1, -1).trim() : rule).toLowerCase();
+		return text ? [{ text, exact }] : [];
+	});
+	const isExcluded = (name) => {
+		if (exclusions.length === 0) return false;
+		const normalized = name.trim().toLowerCase();
+		return exclusions.some(({ text, exact }) =>
+			exact ? normalized === text : normalized.includes(text),
+		);
+	};
+	const candidates = items.slice(0, count).flatMap((item) => {
+		const id = item?.[mbidKey];
+		const name = item?.[nameField];
+		if (
+			typeof id !== "string" ||
+			!mbidPattern.test(id) ||
+			typeof name !== "string"
+		) {
+			return [];
+		}
+		if (isExcluded(name)) return [];
+		if (mode === "artists") {
+			return !filter && name.includes(", ") ? [] : [{ id, label: name }];
+		}
+		if (typeof item.artist_name !== "string" || isExcluded(item.artist_name))
+			return [];
+		return [{ id, label: `${item.artist_name} – ${name}` }];
+	});
 	if (candidates.length === 0) {
 		throw new Error(
 			"None of the top items qualify for this chart. Try a larger chart size or a different chart type",

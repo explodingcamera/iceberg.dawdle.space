@@ -128,29 +128,64 @@
             </label>
             <label
               >Chart size
-              <input type="number" name="amount" min="5" max="100" value="25" required />
+              <input type="number" name="amount" min="5" max="100" value="50" required />
             </label>
           </fieldset>
-          <details class="advanced-settings">
-            <summary>Advanced options</summary>
-            <label class="checkbox-label">
-              <input type="checkbox" name="filter" />
-              Include guest appearances in artist charts
-            </label>
-            <label>
-              Exclude names
-              <textarea name="exclude" rows="2" maxlength="500" aria-describedby="exclude-help"></textarea>
-            </label>
-            <small id="exclude-help">Exact artist, album, or track names, one per line.</small>
-          </details>
+          <div class="customize-chart">
+            <details class="advanced-settings">
+              <summary>Customize chart</summary>
+              <div class="advanced-fields">
+                <label class="checkbox-label artist-option">
+                  <input type="checkbox" name="filter" />
+                  Include collaborations
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" name="hide_outer_border" />
+                  Hide the chart frame
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" name="hide_tier_dividers" />
+                  Hide lines between tiers
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" name="show_tier_labels" />
+                  Show tier labels
+                </label>
+                <label class="border-color-label">
+                  Chart border color
+                  <input type="color" name="border_color" value="#ffffff" />
+                </label>
+                <label class="border-width-label">
+                  Chart border width
+                  <select name="border_width">
+                    <option value="1">Thin</option>
+                    <option value="3" selected>Medium</option>
+                    <option value="5">Thick</option>
+                  </select>
+                </label>
+                <label class="exclude-label">
+                  Exclude names
+                  <small id="exclude-help">One per line. Use "name" for an exact match.</small>
+                  <textarea name="exclude" rows="2" maxlength="500" aria-describedby="exclude-help"></textarea>
+                </label>
+              </div>
+            </details>
+            <button
+              class="reset-customization"
+              type="button"
+              hidden
+              aria-label="Reset chart customization"
+              title="Reset chart customization"
+            >
+              <span aria-hidden="true">↺</span>
+            </button>
+          </div>
           <button id="submit" type="submit" aria-label="Generate chart">
             <span>Generate</span>
             <span class="spinner" aria-hidden="true" hidden></span>
           </button>
         </form>
-        <div class="error-slot">
-          <p id="error" role="alert"></p>
-        </div>
+        <p id="error" role="alert"></p>
       </section>
 
       <section
@@ -165,23 +200,31 @@
           <button id="back" type="button">&lt; Settings</button>
           <button id="download" type="button">Download</button>
         </div>
-        <ul id="results" aria-label="Iceberg tiers, from most to least popular">
-          <li class="result" aria-label="Tier 1"></li>
-          <li class="result" aria-label="Tier 2"></li>
-          <li class="result" aria-label="Tier 3"></li>
-          <li class="result" aria-label="Tier 4"></li>
-          <li class="result" aria-label="Tier 5"></li>
-          <li class="result" aria-label="Tier 6"></li>
-          <li class="result" aria-label="Tier 7"></li>
-        </ul>
+        <img id="chart-preview" alt="Iceberg chart, from most to least popular" />
       </section>
     </main>
 
+    <template id="chart-template">
+      <ul class="iceberg-chart" inert>
+        <li class="result" aria-label="Tier 1"></li>
+        <li class="result" aria-label="Tier 2"></li>
+        <li class="result" aria-label="Tier 3"></li>
+        <li class="result" aria-label="Tier 4"></li>
+        <li class="result" aria-label="Tier 5"></li>
+        <li class="result" aria-label="Tier 6"></li>
+        <li class="result" aria-label="Tier 7"></li>
+      </ul>
+    </template>
+
     <footer class="site-links">
-      <a href="https://dawdle.space/" target="_blank" rel="noopener"
-        >hosted on dawdle.space</a
-      >
+      <div class="site-credit">
+        <a href="https://henry.ooo/" target="_blank" rel="noopener">by henry.ooo</a>
+        <a href="https://dawdle.space/" target="_blank" rel="noopener"
+          >hosted on dawdle.space</a
+        >
+      </div>
       <a
+        class="source-link"
         href="https://github.com/explodingcamera/lastfm-iceberg"
         target="_blank"
         rel="noopener"

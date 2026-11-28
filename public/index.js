@@ -5,7 +5,18 @@ if (document.location.host === "explodingcamera.github.io") {
 	document.location = "https://iceberg.dawdle.space/";
 }
 
+const track = (name, properties) => {
+	const tracker = document.getElementById("liwan-tracker");
+	if (!tracker?.dataset.entity) return;
+	import(tracker.src)
+		.then(({ event }) =>
+			event(name, { entity: tracker.dataset.entity, properties }),
+		)
+		.catch(() => {});
+};
+
 const downloadJPG = () => {
+	track("iceberg_download_clicked");
 	const el = document.getElementById("results");
 
 	snapdom(el, { scale: 2 }).then((result) =>
@@ -86,6 +97,13 @@ const handleSubmit = async (e) => {
 	}
 
 	showScreen("result-screen");
+
+	track("iceberg_generated", {
+		provider: options.provider,
+		chart_type: options.mode,
+		period: options.period,
+		result_count: data.length,
+	});
 };
 
 window.addEventListener("load", () => {

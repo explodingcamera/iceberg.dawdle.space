@@ -9,6 +9,7 @@
 	--color-lastfm: #ff0a0a;
 	--color-listenbrainz: #eb743b;
 	--color-anilist: #72bcff;
+	--color-steam: #66c0f4;
 	--color-accent: var(--color-lastfm);
 	--color-button: #c80b18;
 	--color-button-text: white;
@@ -25,6 +26,12 @@
 :root:has(.title-provider option[value="anilist"]:checked) {
 	--color-accent: var(--color-anilist);
 	--color-button: var(--color-anilist);
+	--color-button-text: var(--color-background);
+}
+
+:root:has(.title-provider option[value="steam"]:checked) {
+	--color-accent: var(--color-steam);
+	--color-button: var(--color-steam);
 	--color-button-text: var(--color-background);
 }
 
@@ -155,6 +162,10 @@ main {
 	color: var(--color-anilist);
 }
 
+.title-provider option[value="steam"] {
+	color: var(--color-steam);
+}
+
 select {
 	width: 100%;
 }
@@ -223,6 +234,14 @@ summary:focus-visible {
 #form fieldset label input,
 #form fieldset label select {
 	width: 100%;
+}
+
+.steam-profile {
+	grid-column: 1 / -1;
+}
+
+.steam-profile small {
+	color: #aaa;
 }
 
 .customize-chart {

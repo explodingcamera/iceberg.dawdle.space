@@ -1,4 +1,4 @@
-import { getData } from "./api.js?v=12";
+import { getData } from "./api.js?v=15";
 
 if (document.location.host === "explodingcamera.github.io") {
 	document.location = "https://iceberg.dawdle.space/";
@@ -111,7 +111,9 @@ const renderChart = async (data, options) => {
 		if (!row) throw new Error("The chart service returned an invalid tier");
 		const text = document.createElement("span");
 		text.textContent =
-			options.provider === "anilist" ? label : cleanDisplayName(label);
+			options.provider === "lastfm" || options.provider === "listenbrainz"
+				? cleanDisplayName(label)
+				: label;
 		row.appendChild(text);
 	}
 
@@ -152,8 +154,14 @@ const handleSubmit = async (e) => {
 	e.preventDefault();
 	const form = e.currentTarget;
 	if (form.elements.namedItem("submit").disabled) return;
-	const { media_mode, ...options } = Object.fromEntries(new FormData(form));
+	const { media_mode, steam_profile, ...options } = Object.fromEntries(
+		new FormData(form),
+	);
 	if (media_mode) options.mode = media_mode;
+	if (options.provider === "steam") {
+		options.user = steam_profile;
+		options.mode = "games";
+	}
 	document.getElementById("error").textContent = "";
 	setLoading(form, true);
 
@@ -180,9 +188,8 @@ const handleSubmit = async (e) => {
 	track("iceberg_generated", {
 		provider: options.provider,
 		chart_type: options.mode,
-		...(options.period
-			? { period: options.period }
-			: { selection: options.selection }),
+		...(options.period && { period: options.period }),
+		...(options.selection && { selection: options.selection }),
 		result_count: data.length,
 	});
 };
@@ -193,14 +200,9 @@ window.addEventListener("load", () => {
 	const mode = form.elements.namedItem("mode");
 	const mediaMode = form.elements.namedItem("media_mode");
 	const amount = form.elements.namedItem("amount");
-	const updateChartSize = () => {
-		const max =
-			provider.value !== "anilist" && mode.value === "artists" ? 100 : 50;
-		amount.max = max;
-		if (amount.valueAsNumber > max) amount.valueAsNumber = max;
-	};
 	const providerOptions = form.querySelectorAll("[data-chart-options]");
 	const username = form.elements.namedItem("user");
+	const steamProfile = form.elements.namedItem("steam_profile");
 	form.addEventListener("submit", handleSubmit);
 
 	const advanced = form.querySelector(".advanced-settings");
@@ -226,15 +228,24 @@ window.addEventListener("load", () => {
 		);
 	};
 	const updateProviderOptions = () => {
-		const visibleOptions =
-			provider.value === "anilist"
-				? ["anilist", mediaMode.value]
-				: ["music", mode.value];
+		let visibleOptions;
+		switch (provider.value) {
+			case "steam":
+				visibleOptions = ["steam"];
+				break;
+			case "anilist":
+				visibleOptions = ["username", "anilist", mediaMode.value];
+				break;
+			default:
+				visibleOptions = ["username", "music", mode.value];
+		}
 		for (const label of providerOptions) {
 			label.hidden = !visibleOptions.includes(label.dataset.chartOptions);
 			label.control.disabled = label.hidden;
 		}
-		updateChartSize();
+		const max = visibleOptions.includes("artists") ? 100 : 50;
+		amount.max = max;
+		if (amount.valueAsNumber > max) amount.valueAsNumber = max;
 		updateReset();
 	};
 	advanced.addEventListener("input", updateReset);
@@ -259,6 +270,7 @@ window.addEventListener("load", () => {
 			provider.value = savedProvider;
 		}
 		username.value = localStorage.getItem("iceberg:username") ?? username.value;
+		steamProfile.value = localStorage.getItem("iceberg:steam-profile") ?? "";
 	} catch {
 		// The form still works if storage is unavailable.
 	}
@@ -275,6 +287,11 @@ window.addEventListener("load", () => {
 	username.addEventListener("change", () => {
 		try {
 			localStorage.setItem("iceberg:username", username.value);
+		} catch {}
+	});
+	steamProfile.addEventListener("change", () => {
+		try {
+			localStorage.setItem("iceberg:steam-profile", steamProfile.value);
 		} catch {}
 	});
 

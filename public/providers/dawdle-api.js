@@ -1,19 +1,25 @@
-export const getLastFmChart = async ({
+export const getDawdleChart = async ({
+	provider,
 	user,
 	mode,
 	period,
+	selection,
 	amount,
 	filter,
 	exclude = "",
 }) => {
 	const query = new URLSearchParams({
-		provider: "lastfm",
+		provider,
 		user,
-		mode,
-		period,
 		amount,
-		include_guests: Boolean(filter),
 	});
+	if (provider === "lastfm") {
+		query.set("mode", mode);
+		query.set("period", period);
+		query.set("include_guests", Boolean(filter));
+	} else if (selection) {
+		query.set("selection", selection);
+	}
 	if (exclude.trim()) query.set("exclude", exclude);
 	const response = await fetch(`/api?${query}`);
 	const data = await response.json().catch(() => null);

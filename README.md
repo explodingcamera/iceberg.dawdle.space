@@ -1,6 +1,6 @@
 # Iceberg Chart Generator
 
-Generate a downloadable iceberg chart from your library on Last.fm, ListenBrainz, or AniList. More popular entries appear near the top.
+Generate a downloadable iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam. More popular entries appear near the top.
 
 [Open the generator](https://iceberg.dawdle.space/)
 

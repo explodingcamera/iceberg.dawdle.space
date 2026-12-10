@@ -1,11 +1,13 @@
 import { getAniListChart } from "./providers/anilist.js?v=8";
-import { getLastFmChart } from "./providers/lastfm.js?v=2";
+import { getDawdleChart } from "./providers/dawdle-api.js";
 import { getListenBrainzChart } from "./providers/listenbrainz.js";
 
 export const getData = async (options) => {
-	switch (options.provider ?? "lastfm") {
+	const provider = options.provider ?? "lastfm";
+	switch (provider) {
 		case "lastfm":
-			return getLastFmChart(options);
+		case "steam":
+			return getDawdleChart({ ...options, provider });
 		case "listenbrainz":
 			return getListenBrainzChart(options);
 		case "anilist":

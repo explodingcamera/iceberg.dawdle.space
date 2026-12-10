@@ -17,11 +17,11 @@
     <link rel="canonical" href="https://iceberg.dawdle.space/" />
     <meta
       name="description"
-      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam."
     />
     <meta
       property="og:description"
-      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam."
     />
     <meta property="og:title" content="Iceberg Chart Generator" />
     <meta property="og:site_name" content="dawdle.space" />
@@ -32,9 +32,9 @@
     <meta name="twitter:title" content="Iceberg Chart Generator" />
     <meta
       name="twitter:description"
-      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam."
     />
-    <link rel="stylesheet" href="./style.css?v=17" />
+    <link rel="stylesheet" href="./style.css?v=18" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
       href="https://fonts.bunny.net/css?family=dm-mono:300,500"
@@ -47,7 +47,7 @@
         "@type": "SoftwareApplication",
         "name": "Iceberg Chart Generator",
         "url": "https://iceberg.dawdle.space/",
-        "description": "Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList.",
+        "description": "Generate an iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam.",
         "applicationCategory": "EntertainmentApplication",
         "operatingSystem": "Web",
         "isAccessibleForFree": true,
@@ -63,7 +63,7 @@
         }
       }
     </script>
-    <script type="module" src="./index.js?v=13"></script>
+    <script type="module" src="./index.js?v=16"></script>
   </head>
   <body>
     <main>
@@ -78,6 +78,7 @@
             <option value="lastfm" selected>Last.fm</option>
             <option value="listenbrainz">ListenBrainz</option>
             <option value="anilist">AniList</option>
+            <option value="steam">Steam</option>
           </select>
           iceberg chart generator
         </h1>
@@ -89,12 +90,12 @@
             rel="noopener"
             >iceberg chart</a
           >
-          from your library on Last.fm, ListenBrainz, or AniList.
+          from your library on Last.fm, ListenBrainz, AniList, or Steam.
         </p>
         <form id="form">
           <fieldset>
             <legend class="visually-hidden">Chart source</legend>
-            <label
+            <label data-chart-options="username"
               >Username
               <input
                 name="user"
@@ -103,6 +104,20 @@
                 spellcheck="false"
                 required
               />
+            </label>
+            <label class="steam-profile" data-chart-options="steam" hidden>
+              Steam profile URL or ID
+              <input
+                name="steam_profile"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="512"
+                aria-describedby="steam-profile-help"
+                required
+                disabled
+              />
+              <small id="steam-profile-help">Your Steam game details and total playtime must be public.</small>
             </label>
             <label data-chart-options="music"
               >Chart type
@@ -138,6 +153,13 @@
               <select name="selection" disabled>
                 <option value="rated" selected>Your highest rated</option>
                 <option value="recent">Recently completed</option>
+              </select>
+            </label>
+            <label data-chart-options="steam" hidden>
+              Choose games by
+              <select name="selection" disabled>
+                <option value="total" selected>Total hours</option>
+                <option value="recent">Recently played (last 2 weeks)</option>
               </select>
             </label>
             <label

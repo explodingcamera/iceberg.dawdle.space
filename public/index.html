@@ -17,11 +17,11 @@
     <link rel="canonical" href="https://iceberg.dawdle.space/" />
     <meta
       name="description"
-      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
     />
     <meta
       property="og:description"
-      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
     />
     <meta property="og:title" content="Iceberg Chart Generator" />
     <meta property="og:site_name" content="dawdle.space" />
@@ -32,9 +32,9 @@
     <meta name="twitter:title" content="Iceberg Chart Generator" />
     <meta
       name="twitter:description"
-      content="Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz."
+      content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList."
     />
-    <link rel="stylesheet" href="./style.css?v=12" />
+    <link rel="stylesheet" href="./style.css?v=17" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
       href="https://fonts.bunny.net/css?family=dm-mono:300,500"
@@ -47,7 +47,7 @@
         "@type": "SoftwareApplication",
         "name": "Iceberg Chart Generator",
         "url": "https://iceberg.dawdle.space/",
-        "description": "Generate an iceberg chart from your top artists, albums, or tracks on Last.fm or ListenBrainz.",
+        "description": "Generate an iceberg chart from your library on Last.fm, ListenBrainz, or AniList.",
         "applicationCategory": "EntertainmentApplication",
         "operatingSystem": "Web",
         "isAccessibleForFree": true,
@@ -63,7 +63,7 @@
         }
       }
     </script>
-    <script type="module" src="./index.js?v=3"></script>
+    <script type="module" src="./index.js?v=13"></script>
   </head>
   <body>
     <main>
@@ -73,10 +73,11 @@
             class="title-provider"
             name="provider"
             form="form"
-            aria-label="Listening service"
+            aria-label="Chart source"
           >
             <option value="lastfm" selected>Last.fm</option>
             <option value="listenbrainz">ListenBrainz</option>
+            <option value="anilist">AniList</option>
           </select>
           iceberg chart generator
         </h1>
@@ -88,8 +89,7 @@
             rel="noopener"
             >iceberg chart</a
           >
-          based on your most played artists, albums or tracks and their
-          popularity on Last.fm or ListenBrainz.
+          from your library on Last.fm, ListenBrainz, or AniList.
         </p>
         <form id="form">
           <fieldset>
@@ -104,7 +104,7 @@
                 required
               />
             </label>
-            <label
+            <label data-chart-options="music"
               >Chart type
               <select name="mode">
                 <option value="artists" selected>Artists</option>
@@ -112,10 +112,17 @@
                 <option value="tracks">Tracks</option>
               </select>
             </label>
+            <label data-chart-options="anilist" hidden
+              >Chart type
+              <select name="media_mode" disabled>
+                <option value="anime" selected>Anime</option>
+                <option value="manga">Manga</option>
+              </select>
+            </label>
           </fieldset>
           <fieldset>
             <legend class="visually-hidden">Chart options</legend>
-            <label
+            <label data-chart-options="music"
               >Date period
               <select name="period">
                 <option value="7day">Week</option>
@@ -124,6 +131,13 @@
                 <option value="6month">6 months</option>
                 <option value="12month">Year</option>
                 <option value="overall" selected>Overall</option>
+              </select>
+            </label>
+            <label data-chart-options="anilist" hidden
+              >Choose entries by
+              <select name="selection" disabled>
+                <option value="rated" selected>Your highest rated</option>
+                <option value="recent">Recently completed</option>
               </select>
             </label>
             <label
@@ -135,9 +149,33 @@
             <details class="advanced-settings">
               <summary>Customize chart</summary>
               <div class="advanced-fields">
-                <label class="checkbox-label artist-option">
+                <label class="checkbox-label" data-chart-options="artists">
                   <input type="checkbox" name="filter" />
                   Include collaborations
+                </label>
+                <label class="title-language-label" data-chart-options="anilist" hidden>
+                  Title language
+                  <select name="title_language" disabled>
+                    <option value="romaji" selected>Romaji</option>
+                    <option value="english">English, when available</option>
+                    <option value="native">Original script, when available</option>
+                  </select>
+                </label>
+                <label class="checkbox-label" data-chart-options="anime" hidden>
+                  <input type="checkbox" name="separate_seasons" disabled />
+                  Show individual seasons
+                </label>
+                <label class="checkbox-label" data-chart-options="anime" hidden>
+                  <input type="checkbox" name="include_movies" disabled />
+                  Include movies
+                </label>
+                <label class="checkbox-label" data-chart-options="anime" hidden>
+                  <input type="checkbox" name="include_specials" disabled />
+                  Include specials
+                </label>
+                <label class="checkbox-label" data-chart-options="anime" hidden>
+                  <input type="checkbox" name="include_ovas" disabled />
+                  Include OVAs
                 </label>
                 <label class="checkbox-label">
                   <input type="checkbox" name="hide_outer_border" />

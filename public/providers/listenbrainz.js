@@ -1,3 +1,5 @@
+import { createExclusionFilter, rankByPopularity } from "../chart.js";
+
 const baseUrl = "https://api.listenbrainz.org/1/";
 const modes = {
 	artists: ["artists", "artist", "artist_name", "artist"],
@@ -127,20 +129,7 @@ export const getListenBrainzChart = async ({
 	}
 
 	const mbidKey = `${entity}_mbid`;
-	const exclusions = exclude.split("\n").flatMap((line) => {
-		const rule = line.trim();
-		const exact =
-			rule.length >= 2 && rule.startsWith('"') && rule.endsWith('"');
-		const text = (exact ? rule.slice(1, -1).trim() : rule).toLowerCase();
-		return text ? [{ text, exact }] : [];
-	});
-	const isExcluded = (name) => {
-		if (exclusions.length === 0) return false;
-		const normalized = name.trim().toLowerCase();
-		return exclusions.some(({ text, exact }) =>
-			exact ? normalized === text : normalized.includes(text),
-		);
-	};
+	const isExcluded = createExclusionFilter(exclude);
 	const candidates = items.slice(0, count).flatMap((item) => {
 		const id = item?.[mbidKey];
 		const name = item?.[nameField];
@@ -199,23 +188,16 @@ export const getListenBrainzChart = async ({
 	const entries = candidates
 		.filter(({ id }) => plays.has(id))
 		.slice(0, limit)
-		.sort((a, b) => plays.get(a.id) - plays.get(b.id))
-		.reverse();
+		.map(({ id, label }) => ({
+			label,
+			popularity: plays.get(id),
+			url: `https://musicbrainz.org/${linkType}/${id}`,
+		}));
 	if (entries.length === 0) {
 		throw new Error(
 			"ListenBrainz has no global play counts for these items. Try a different chart type or period",
 		);
 	}
 
-	const min = plays.get(entries.at(-1).id);
-	const range = plays.get(entries[0].id) - min;
-	return entries.map(({ id, label }, index) => {
-		const rank = entries.length === 1 ? 0 : index / (entries.length - 1);
-		const obscurity = range === 0 ? rank : 1 - (plays.get(id) - min) / range;
-		return {
-			label,
-			tier: Math.round(rank * 6 * 0.75 + obscurity * 6 * 0.25),
-			url: `https://musicbrainz.org/${linkType}/${id}`,
-		};
-	});
+	return rankByPopularity(entries);
 };

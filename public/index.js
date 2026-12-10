@@ -1,4 +1,4 @@
-import { getData } from "./api.js?v=3";
+import { getData } from "./api.js?v=12";
 
 if (document.location.host === "explodingcamera.github.io") {
 	document.location = "https://iceberg.dawdle.space/";
@@ -44,7 +44,8 @@ const setError = (error) => {
 };
 
 const setLoading = (form, loading) => {
-	for (const control of form.elements) control.disabled = loading;
+	for (const control of form.elements)
+		control.disabled = loading || Boolean(control.closest("label[hidden]"));
 	const button = form.elements.namedItem("submit");
 	button.firstElementChild.hidden = loading;
 	button.lastElementChild.hidden = !loading;
@@ -61,6 +62,42 @@ const cleanDisplayName = (name) =>
 		.replace(/\s{2,}/g, " ")
 		.trim();
 
+const animateAdvancedSettings = (details) => {
+	let animation;
+	let targetOpen;
+	const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+	details.querySelector("summary").addEventListener("click", (event) => {
+		if (!details.animate) return;
+		event.preventDefault();
+
+		const open = !(animation ? targetOpen : details.open);
+		const start = details.getBoundingClientRect().height;
+		animation?.cancel();
+		animation = null;
+		details.open = open;
+		if (reducedMotion.matches) return;
+
+		const end = details.getBoundingClientRect().height;
+		if (start === end) return;
+		targetOpen = open;
+		details.open = true;
+		const transition = details.animate(
+			[
+				{ height: `${start}px`, overflow: "hidden" },
+				{ height: `${end}px`, overflow: "hidden" },
+			],
+			{ duration: 260, easing: "ease" },
+		);
+		animation = transition;
+		transition.onfinish = () => {
+			if (animation !== transition) return;
+			details.open = open;
+			animation = null;
+		};
+	});
+};
+
 const renderChart = async (data, options) => {
 	const { snapdom } = await import("https://esm.sh/@zumer/snapdom@3.8.3").catch(
 		() => {
@@ -73,7 +110,8 @@ const renderChart = async (data, options) => {
 		const row = chart.children[tier];
 		if (!row) throw new Error("The chart service returned an invalid tier");
 		const text = document.createElement("span");
-		text.textContent = cleanDisplayName(label);
+		text.textContent =
+			options.provider === "anilist" ? label : cleanDisplayName(label);
 		row.appendChild(text);
 	}
 
@@ -114,7 +152,8 @@ const handleSubmit = async (e) => {
 	e.preventDefault();
 	const form = e.currentTarget;
 	if (form.elements.namedItem("submit").disabled) return;
-	const options = Object.fromEntries(new FormData(form));
+	const { media_mode, ...options } = Object.fromEntries(new FormData(form));
+	if (media_mode) options.mode = media_mode;
 	document.getElementById("error").textContent = "";
 	setLoading(form, true);
 
@@ -141,27 +180,31 @@ const handleSubmit = async (e) => {
 	track("iceberg_generated", {
 		provider: options.provider,
 		chart_type: options.mode,
-		period: options.period,
+		...(options.period
+			? { period: options.period }
+			: { selection: options.selection }),
 		result_count: data.length,
 	});
 };
 
 window.addEventListener("load", () => {
 	const form = document.getElementById("form");
+	const provider = form.elements.namedItem("provider");
 	const mode = form.elements.namedItem("mode");
+	const mediaMode = form.elements.namedItem("media_mode");
 	const amount = form.elements.namedItem("amount");
 	const updateChartSize = () => {
-		const max = mode.value === "artists" ? 100 : 50;
+		const max =
+			provider.value !== "anilist" && mode.value === "artists" ? 100 : 50;
 		amount.max = max;
 		if (amount.valueAsNumber > max) amount.valueAsNumber = max;
 	};
-	mode.addEventListener("change", updateChartSize);
-	updateChartSize();
-	const provider = form.elements.namedItem("provider");
+	const providerOptions = form.querySelectorAll("[data-chart-options]");
 	const username = form.elements.namedItem("user");
 	form.addEventListener("submit", handleSubmit);
 
 	const advanced = form.querySelector(".advanced-settings");
+	animateAdvancedSettings(advanced);
 	const reset = form.querySelector(".reset-customization");
 	const defaults = [
 		...advanced.querySelectorAll("input, select, textarea"),
@@ -175,15 +218,29 @@ window.addEventListener("load", () => {
 		return [control, control.defaultValue];
 	});
 	const updateReset = () => {
-		reset.hidden = !defaults.some(([control, value]) =>
-			control.type === "checkbox"
-				? control.checked !== value
-				: control.value !== value,
+		reset.hidden = !defaults.some(
+			([control, value]) =>
+				!control.closest("label[hidden]") &&
+				(control.type === "checkbox" ? control.checked : control.value) !==
+					value,
 		);
+	};
+	const updateProviderOptions = () => {
+		const visibleOptions =
+			provider.value === "anilist"
+				? ["anilist", mediaMode.value]
+				: ["music", mode.value];
+		for (const label of providerOptions) {
+			label.hidden = !visibleOptions.includes(label.dataset.chartOptions);
+			label.control.disabled = label.hidden;
+		}
+		updateChartSize();
+		updateReset();
 	};
 	advanced.addEventListener("input", updateReset);
 	reset.addEventListener("click", () => {
 		for (const [control, value] of defaults) {
+			if (control.closest("label[hidden]")) continue;
 			if (control.type === "checkbox") {
 				control.checked = value;
 			} else {
@@ -193,7 +250,6 @@ window.addEventListener("load", () => {
 		advanced.querySelector("summary").focus();
 		updateReset();
 	});
-	updateReset();
 
 	try {
 		const savedProvider = localStorage.getItem("iceberg:provider");
@@ -206,8 +262,12 @@ window.addEventListener("load", () => {
 	} catch {
 		// The form still works if storage is unavailable.
 	}
+	updateProviderOptions();
 
+	mode.addEventListener("change", updateProviderOptions);
+	mediaMode.addEventListener("change", updateProviderOptions);
 	provider.addEventListener("change", () => {
+		updateProviderOptions();
 		try {
 			localStorage.setItem("iceberg:provider", provider.value);
 		} catch {}

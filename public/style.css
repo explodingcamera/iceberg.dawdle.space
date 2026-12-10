@@ -8,6 +8,7 @@
 	--color-text: white;
 	--color-lastfm: #ff0a0a;
 	--color-listenbrainz: #eb743b;
+	--color-anilist: #72bcff;
 	--color-accent: var(--color-lastfm);
 	--color-button: #c80b18;
 	--color-button-text: white;
@@ -18,6 +19,12 @@
 :root:has(.title-provider option[value="listenbrainz"]:checked) {
 	--color-accent: var(--color-listenbrainz);
 	--color-button: var(--color-listenbrainz);
+	--color-button-text: var(--color-background);
+}
+
+:root:has(.title-provider option[value="anilist"]:checked) {
+	--color-accent: var(--color-anilist);
+	--color-button: var(--color-anilist);
 	--color-button-text: var(--color-background);
 }
 
@@ -36,18 +43,8 @@ a {
 	color: var(--color-text);
 }
 
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-	outline: 3px solid var(--color-text);
-	outline-offset: 3px;
-}
-
-textarea:focus-visible,
-summary:focus-visible {
-	outline: 3px solid var(--color-text);
-	outline-offset: 3px;
+:where(#error) a {
+	color: inherit;
 }
 
 body {
@@ -154,6 +151,10 @@ main {
 	color: var(--color-listenbrainz);
 }
 
+.title-provider option[value="anilist"] {
+	color: var(--color-anilist);
+}
+
 select {
 	width: 100%;
 }
@@ -183,6 +184,16 @@ button {
 	transition: 0.2s;
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+	outline: 3px solid var(--color-text);
+	outline-offset: 3px;
+}
+
 #form {
 	display: flex;
 	flex-direction: column;
@@ -202,7 +213,7 @@ button {
 	width: 100%;
 }
 
-#form fieldset label {
+#form fieldset label:not([hidden]) {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
@@ -219,6 +230,7 @@ button {
 }
 
 .advanced-settings {
+	box-sizing: border-box;
 	text-align: left;
 	border: 1px solid var(--color-accent);
 	border-radius: 5px;
@@ -281,6 +293,16 @@ button {
 	margin: 0;
 }
 
+.title-language-label:not([hidden]) {
+	display: grid;
+	gap: 0.5rem;
+}
+
+.title-language-label > :where(select) {
+	min-width: 0;
+	margin: 0;
+}
+
 .border-color-label > :where(input) {
 	width: 2.5rem;
 	height: 1.75rem;
@@ -291,14 +313,10 @@ button {
 	cursor: pointer;
 }
 
-.advanced-settings .checkbox-label {
+.advanced-settings .checkbox-label:not([hidden]) {
 	display: flex;
 	align-items: center;
 	gap: 0.75rem;
-}
-
-#form:not(:has(select[name="mode"] option[value="artists"]:checked)) .artist-option {
-	display: none;
 }
 
 .checkbox-label > :where(input) {
@@ -406,10 +424,6 @@ button {
 	}
 }
 
-:where(#error) a {
-	color: inherit;
-}
-
 .spinner {
 	position: absolute;
 	inset: 0;
@@ -493,14 +507,14 @@ button {
 		-1px 0 0 var(--color-shadow);
 }
 
-.iceberg-chart:not(.no-tier-dividers) li:not(:first-child) {
-	border-top: var(--chart-border-width) solid var(--chart-color);
-}
-
 .iceberg-chart.show-tier-labels li {
 	--tier-label-width: 19%;
 	position: relative;
 	padding-inline-end: calc(var(--tier-label-width) + 1rem);
+}
+
+.iceberg-chart:not(.no-tier-dividers) li:not(:first-child) {
+	border-top: var(--chart-border-width) solid var(--chart-color);
 }
 
 .iceberg-chart.show-tier-labels li::after {
@@ -602,7 +616,6 @@ button {
 	.actions button {
 		padding: 0.35rem 0.7rem;
 	}
-
 }
 
 @media (max-width: 600px) and (max-height: 700px) {

@@ -6,12 +6,12 @@
     <title>Iceberg Chart Generator</title>
     <link
       rel="icon"
-      href="./favicon-dark.svg"
+      href="/favicon-dark.svg"
       media="(prefers-color-scheme: light)"
     />
     <link
       rel="icon"
-      href="./favicon-light.svg"
+      href="/favicon-light.svg"
       media="(prefers-color-scheme: dark)"
     />
     <link rel="canonical" href="https://iceberg.dawdle.space/" />
@@ -34,13 +34,12 @@
       name="twitter:description"
       content="Generate an iceberg chart from your library on Last.fm, ListenBrainz, AniList, or Steam."
     />
-    <link rel="stylesheet" href="./style.css?v=18" />
+    <link rel="stylesheet" href="/src/style.css" />
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
       href="https://fonts.bunny.net/css?family=dm-mono:300,500"
       rel="stylesheet"
     />
-    <link rel="preload" href="./images/iceberg.jpg" as="image" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -63,7 +62,7 @@
         }
       }
     </script>
-    <script type="module" src="./index.js?v=16"></script>
+    <script type="module" src="/src/index.ts"></script>
   </head>
   <body>
     <main>
@@ -293,11 +292,5 @@
     </footer>
 
     <noscript>This page requires JavaScript to work.</noscript>
-    <script
-      id="liwan-tracker"
-      type="module"
-      data-entity="lastfm"
-      src="https://a.explodingcamera.com/script.js"
-    ></script>
   </body>
 </html>

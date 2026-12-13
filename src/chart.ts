@@ -1,4 +1,6 @@
-export const createExclusionFilter = (exclude) => {
+import type { ChartEntry, PopularEntry } from "./types";
+
+export const createExclusionFilter = (exclude: string) => {
 	const exclusions = exclude.split("\n").flatMap((line) => {
 		const rule = line.trim();
 		const exact =
@@ -7,7 +9,7 @@ export const createExclusionFilter = (exclude) => {
 		return text ? [{ text, exact }] : [];
 	});
 
-	return (name) => {
+	return (name: string) => {
 		if (exclusions.length === 0) return false;
 		const normalized = name.trim().toLowerCase();
 		return exclusions.some(({ text, exact }) =>
@@ -16,9 +18,10 @@ export const createExclusionFilter = (exclude) => {
 	};
 };
 
-export const rankByPopularity = (entries) => {
+export const rankByPopularity = (entries: PopularEntry[]): ChartEntry[] => {
+	if (entries.length === 0) return [];
 	entries.sort((a, b) => a.popularity - b.popularity).reverse();
-	const min = entries.at(-1).popularity;
+	const min = entries[entries.length - 1].popularity;
 	const range = entries[0].popularity - min;
 
 	return entries.map(({ label, popularity, url }, index) => {

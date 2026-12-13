@@ -1,7 +1,11 @@
-import { createExclusionFilter, rankByPopularity } from "../chart.js";
+import { createExclusionFilter, rankByPopularity } from "../chart";
+import type { ChartOptions } from "../types";
+
+type StatsItem = Record<string, unknown> | null;
+type Cached<Value> = { value: Value; expires: number };
 
 const baseUrl = "https://api.listenbrainz.org/1/";
-const modes = {
+const modes: Record<string, [string, string, string, string] | undefined> = {
 	artists: ["artists", "artist", "artist_name", "artist"],
 	albums: [
 		"release-groups",
@@ -11,7 +15,7 @@ const modes = {
 	],
 	tracks: ["recordings", "recording", "track_name", "recording"],
 };
-const ranges = {
+const ranges: Record<string, string | undefined> = {
 	"7day": "week",
 	"1month": "month",
 	"3month": "quarter",
@@ -20,19 +24,30 @@ const ranges = {
 	overall: "all_time",
 };
 const mbidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-const statsCache = new Map();
-const playsCache = new Map();
+const statsCache = new Map<
+	string,
+	Cached<{ items: StatsItem[]; count: number }>
+>();
+const playsCache = new Map<string, Cached<number | null>>();
 const cacheTtl = 5 * 60_000;
 let nextRequest = 0;
 let retryAt = 0;
 
-const remember = (cache, key, value, capacity) => {
+const remember = <Value>(
+	cache: Map<string, Cached<Value>>,
+	key: string,
+	value: Value,
+	capacity: number,
+) => {
 	cache.delete(key);
 	cache.set(key, { value, expires: performance.now() + cacheTtl });
-	if (cache.size > capacity) cache.delete(cache.keys().next().value);
+	if (cache.size > capacity) {
+		const oldest = cache.keys().next();
+		if (!oldest.done) cache.delete(oldest.value);
+	}
 };
 
-const request = async (path, options) => {
+const request = async (path: string, options?: RequestInit) => {
 	for (;;) {
 		const now = performance.now();
 		if (retryAt > now) {
@@ -81,20 +96,25 @@ export const getListenBrainzChart = async ({
 	amount,
 	filter,
 	exclude = "",
-}) => {
+}: ChartOptions) => {
 	user = user.trim();
 	if (!user || user === "." || user === ".." || user.includes("/")) {
 		throw new Error("Enter a valid ListenBrainz username");
 	}
-	const [collection, entity, nameField, linkType] = modes[mode];
+	const chartMode = Object.hasOwn(modes, mode) ? modes[mode] : undefined;
+	const range = Object.hasOwn(ranges, period) ? ranges[period] : undefined;
+	if (!chartMode || !range)
+		throw new Error("Invalid ListenBrainz chart type or period");
+	const [collection, entity, nameField, linkType] = chartMode;
 	const limit = Number(amount);
 	const count = limit + 20;
-	const params = new URLSearchParams({ range: ranges[period] });
+	const params = new URLSearchParams({ range });
 	const path = `stats/user/${encodeURIComponent(user)}/${collection}?${params}`;
 	const cachedStats = statsCache.get(path);
-	let items;
+	let items: StatsItem[];
 	if (
-		cachedStats?.expires > performance.now() &&
+		cachedStats &&
+		cachedStats.expires > performance.now() &&
 		cachedStats.value.count >= count
 	) {
 		items = cachedStats.value.items;
@@ -106,18 +126,21 @@ export const getListenBrainzChart = async ({
 					"ListenBrainz has no stats for this period yet. Try Overall",
 				);
 			}
-			const error = new Error(
-				"ListenBrainz has no overall stats for this chart type yet",
+			throw Object.assign(
+				new Error("ListenBrainz has no overall stats for this chart type yet"),
+				{
+					statsUrl: `https://listenbrainz.org/user/${encodeURIComponent(user)}/stats/`,
+				},
 			);
-			error.statsUrl = `https://listenbrainz.org/user/${encodeURIComponent(user)}/stats/`;
-			throw error;
 		}
 		if (stats.status === 404) throw new Error("ListenBrainz user not found");
 		if (!stats.ok) throw new Error("ListenBrainz is temporarily unavailable");
-		const data = await stats.json();
-		items = data?.payload?.[collection.replace("-", "_")];
-		if (!Array.isArray(items))
+		const data: { payload?: Record<string, unknown> } | null =
+			await stats.json();
+		const statsItems = data?.payload?.[collection.replace("-", "_")];
+		if (!Array.isArray(statsItems))
 			throw new Error("ListenBrainz returned invalid statistics");
+		items = statsItems;
 		remember(statsCache, path, { items, count }, 16);
 	}
 	if (items.length === 0) {
@@ -144,7 +167,7 @@ export const getListenBrainzChart = async ({
 		if (mode === "artists") {
 			return !filter && name.includes(", ") ? [] : [{ id, label: name }];
 		}
-		if (typeof item.artist_name !== "string" || isExcluded(item.artist_name))
+		if (typeof item?.artist_name !== "string" || isExcluded(item.artist_name))
 			return [];
 		return [{ id, label: `${item.artist_name} – ${name}` }];
 	});
@@ -154,11 +177,11 @@ export const getListenBrainzChart = async ({
 		);
 	}
 
-	const plays = new Map();
-	const missing = new Set();
+	const plays = new Map<string, number>();
+	const missing = new Set<string>();
 	for (const { id } of candidates) {
 		const cached = playsCache.get(`${entity}:${id}`);
-		if (cached?.expires > performance.now()) {
+		if (cached && cached.expires > performance.now()) {
 			if (cached.value !== null) plays.set(id, cached.value);
 		} else {
 			missing.add(id);
@@ -175,24 +198,35 @@ export const getListenBrainzChart = async ({
 		const counts = await popularity.json();
 		if (!Array.isArray(counts))
 			throw new Error("ListenBrainz returned invalid popularity data");
-		for (const item of counts) {
+		for (const item of counts as StatsItem[]) {
 			const id = item?.[mbidKey];
 			const count = item?.total_listen_count;
-			if (!missing.has(id)) continue;
-			if (Number.isSafeInteger(count) && count >= 0) plays.set(id, count);
+			if (typeof id !== "string" || !missing.has(id)) continue;
+			if (
+				typeof count === "number" &&
+				Number.isSafeInteger(count) &&
+				count >= 0
+			)
+				plays.set(id, count);
 			if (plays.has(id) || count === null) {
 				remember(playsCache, `${entity}:${id}`, plays.get(id) ?? null, 2048);
 			}
 		}
 	}
 	const entries = candidates
-		.filter(({ id }) => plays.has(id))
-		.slice(0, limit)
-		.map(({ id, label }) => ({
-			label,
-			popularity: plays.get(id),
-			url: `https://musicbrainz.org/${linkType}/${id}`,
-		}));
+		.flatMap(({ id, label }) => {
+			const popularity = plays.get(id);
+			return popularity === undefined
+				? []
+				: [
+						{
+							label,
+							popularity,
+							url: `https://musicbrainz.org/${linkType}/${id}`,
+						},
+					];
+		})
+		.slice(0, limit);
 	if (entries.length === 0) {
 		throw new Error(
 			"ListenBrainz has no global play counts for these items. Try a different chart type or period",

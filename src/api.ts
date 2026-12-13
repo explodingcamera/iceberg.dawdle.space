@@ -1,8 +1,9 @@
-import { getAniListChart } from "./providers/anilist.js?v=8";
-import { getDawdleChart } from "./providers/dawdle-api.js";
-import { getListenBrainzChart } from "./providers/listenbrainz.js";
+import { getAniListChart } from "./providers/anilist";
+import { getDawdleChart } from "./providers/dawdle-api";
+import { getListenBrainzChart } from "./providers/listenbrainz";
+import type { ChartEntry, ChartOptions } from "./types";
 
-export const getData = async (options) => {
+export const getData = async (options: ChartOptions): Promise<ChartEntry[]> => {
 	const provider = options.provider ?? "lastfm";
 	switch (provider) {
 		case "lastfm":

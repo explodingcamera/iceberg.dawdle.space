@@ -1,5 +1,31 @@
-import { createExclusionFilter, rankByPopularity } from "../chart.js";
-import { dateKey, findAnimeSeries } from "./anilist-series.js?v=2";
+import { createExclusionFilter, rankByPopularity } from "../chart";
+import type { ChartOptions, PopularEntry } from "../types";
+import {
+	type AniListDate,
+	type AniListMedia,
+	type AniListTitle,
+	dateKey,
+	findAnimeSeries,
+} from "./anilist-series";
+
+interface ListEntry {
+	status: string;
+	score?: number | null;
+	completedAt?: AniListDate | null;
+	updatedAt?: number | null;
+	media?: (AniListMedia & { popularity: number | null }) | null;
+}
+
+interface ListData {
+	MediaListCollection?: {
+		hasNextChunk: boolean;
+		lists: ({ entries?: (ListEntry | null)[] | null } | null)[];
+	} | null;
+}
+
+interface CatalogData {
+	Page?: { media?: AniListMedia[] | null } | null;
+}
 
 const query = `
 	query ($user: String!, $type: MediaType!, $chunk: Int!, $groupSeasons: Boolean!) {
@@ -43,7 +69,10 @@ const catalogQuery = `
 	}
 `;
 
-const request = async (query, variables) => {
+const request = async <Data>(
+	query: string,
+	variables: Record<string, string | number | boolean | number[]>,
+) => {
 	const response = await fetch("https://graphql.anilist.co", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -52,9 +81,12 @@ const request = async (query, variables) => {
 	}).catch(() => {
 		throw new Error("Couldn’t reach AniList. Please try again");
 	});
-	const result = await response.json().catch(() => null);
+	const result: {
+		data?: Data | null;
+		errors?: ({ status?: number } | null)[];
+	} | null = await response.json().catch(() => null);
 	const errors = Array.isArray(result?.errors) ? result.errors : [];
-	const hasStatus = (status) =>
+	const hasStatus = (status: number) =>
 		response.status === status ||
 		errors.some((error) => error?.status === status);
 	if (hasStatus(429))
@@ -78,7 +110,7 @@ export const getAniListChart = async ({
 	include_movies,
 	include_specials,
 	include_ovas,
-}) => {
+}: ChartOptions) => {
 	user = user.trim();
 	if (!user) throw new Error("Enter an AniList username");
 
@@ -86,22 +118,25 @@ export const getAniListChart = async ({
 	const limit = Number(amount);
 	const isExcluded = createExclusionFilter(exclude);
 	const groupSeasons = type === "ANIME" && !separate_seasons;
-	const hiddenFormats = new Set();
+	const hiddenFormats = new Set<string | null>();
 	if (type === "ANIME") {
 		if (!include_movies) hiddenFormats.add("MOVIE");
 		if (!include_specials) hiddenFormats.add("SPECIAL");
 		if (!include_ovas) hiddenFormats.add("OVA");
 	}
-	const completed = new Map();
+	const completed = new Map<
+		number,
+		ListEntry & { media: AniListMedia & { popularity: number } }
+	>();
 	const preferredLanguage =
 		title_language === "english" || title_language === "native"
 			? title_language
 			: "romaji";
-	const localizedTitle = (title) =>
-		title[preferredLanguage] || title.romaji || title.userPreferred;
+	const localizedTitle = (title?: AniListTitle | null) =>
+		title?.[preferredLanguage] || title?.romaji || title?.userPreferred || "";
 
 	for (let chunk = 1; ; chunk += 1) {
-		const data = await request(query, {
+		const data = await request<ListData>(query, {
 			user,
 			type,
 			chunk,
@@ -113,15 +148,20 @@ export const getAniListChart = async ({
 		}
 		for (const list of lists) {
 			for (const entry of list?.entries ?? []) {
-				const { id, title, popularity } = entry?.media ?? {};
+				const media = entry?.media;
 				if (
 					entry?.status !== "COMPLETED" ||
-					!Number.isInteger(id) ||
-					!Number.isInteger(popularity) ||
-					!localizedTitle(title ?? {})?.trim()
+					!media ||
+					!Number.isInteger(media.id) ||
+					typeof media.popularity !== "number" ||
+					!Number.isInteger(media.popularity) ||
+					!localizedTitle(media.title).trim()
 				)
 					continue;
-				completed.set(id, entry);
+				completed.set(media.id, {
+					...entry,
+					media: { ...media, popularity: media.popularity },
+				});
 			}
 		}
 		if (!hasNextChunk) break;
@@ -138,19 +178,19 @@ export const getAniListChart = async ({
 	});
 	const seriesById = groupSeasons
 		? await findAnimeSeries(selected, async (ids) => {
-				const data = await request(catalogQuery, { ids });
+				const data = await request<CatalogData>(catalogQuery, { ids });
 				if (!Array.isArray(data?.Page?.media))
 					throw new Error("AniList returned invalid season relationships");
 				return data.Page.media;
 			})
-		: new Map();
-	const entries = new Map();
+		: new Map<number, AniListMedia>();
+	const entries = new Map<number, PopularEntry>();
 	for (const { media } of selected) {
 		if (hiddenFormats.has(media.format)) continue;
 		const title = localizedTitle(media.title);
 		const series = seriesById.get(media.id);
 		const id = series?.id ?? media.id;
-		const label = localizedTitle(series?.title ?? {}) || title;
+		const label = localizedTitle(series?.title) || title;
 		if (isExcluded(title) || isExcluded(label)) continue;
 
 		const existing = entries.get(id);

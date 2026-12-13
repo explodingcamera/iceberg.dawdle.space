@@ -1,39 +1,50 @@
-import { getData } from "./api.js?v=15";
+import {
+	type EventProperties,
+	event,
+	trackPageviews,
+} from "@liwan.dev/tracker";
+import { getData } from "./api";
+import type { ChartEntry, ChartOptions } from "./types";
 
 if (document.location.host === "explodingcamera.github.io") {
 	document.location = "https://iceberg.dawdle.space/";
 }
 
-const track = (name, properties) => {
-	const tracker = document.getElementById("liwan-tracker");
-	if (!tracker?.dataset.entity) return;
-	import(tracker.src)
-		.then(({ event }) =>
-			event(name, { entity: tracker.dataset.entity, properties }),
-		)
-		.catch(() => {});
+const analytics = {
+	endpoint: "https://a.explodingcamera.com/api/event",
+	entity: "lastfm",
+};
+trackPageviews(analytics);
+
+const track = (name: string, properties?: EventProperties) => {
+	void event(name, { ...analytics, properties }).catch(() => {});
 };
 
 const downloadJPG = () => {
 	track("iceberg_download_clicked");
 	const link = document.createElement("a");
-	link.href = document.getElementById("chart-preview").src;
+	link.href = document.querySelector<HTMLImageElement>("#chart-preview")!.src;
 	link.download = "iceberg.jpg";
 	link.click();
 };
 
-const showScreen = (id) => {
+const showScreen = (id: string) => {
 	for (const screen of document.getElementsByClassName("screen"))
 		screen.classList.toggle("active", screen.id === id);
 
-	const heading = document.querySelector(`#${id} [tabindex="-1"]`);
+	const heading = document.querySelector<HTMLElement>(`#${id} [tabindex="-1"]`);
 	heading?.focus();
 };
 
-const setError = (error) => {
-	const errorMessage = document.getElementById("error");
-	errorMessage.textContent = `Error: ${error.message}.`;
-	if (error.statsUrl) {
+const setError = (error: unknown) => {
+	const errorMessage = document.getElementById("error")!;
+	const message = error instanceof Error ? error.message : String(error);
+	errorMessage.textContent = `Error: ${message}.`;
+	if (
+		error instanceof Error &&
+		"statsUrl" in error &&
+		typeof error.statsUrl === "string"
+	) {
 		const link = document.createElement("a");
 		link.href = error.statsUrl;
 		link.textContent = "Open your ListenBrainz Stats tab";
@@ -43,12 +54,14 @@ const setError = (error) => {
 	}
 };
 
-const setLoading = (form, loading) => {
-	for (const control of form.elements)
-		control.disabled = loading || Boolean(control.closest("label[hidden]"));
-	const button = form.elements.namedItem("submit");
-	button.firstElementChild.hidden = loading;
-	button.lastElementChild.hidden = !loading;
+const setLoading = (form: HTMLFormElement, loading: boolean) => {
+	for (const control of form.elements) {
+		if ("disabled" in control)
+			control.disabled = loading || Boolean(control.closest("label[hidden]"));
+	}
+	const button = form.querySelector<HTMLButtonElement>("#submit")!;
+	button.querySelector("span")!.hidden = loading;
+	button.querySelector<HTMLElement>(".spinner")!.hidden = !loading;
 	form.setAttribute("aria-busy", String(loading));
 };
 
@@ -56,18 +69,18 @@ const handleBack = () => {
 	showScreen("form-screen");
 };
 
-const cleanDisplayName = (name) =>
+const cleanDisplayName = (name: string) =>
 	name
 		.replace(/\s*[.:\-–—]?\s*\(Original[^)]*\)/gi, "")
 		.replace(/\s{2,}/g, " ")
 		.trim();
 
-const animateAdvancedSettings = (details) => {
-	let animation;
-	let targetOpen;
+const animateAdvancedSettings = (details: HTMLDetailsElement) => {
+	let animation: Animation | null = null;
+	let targetOpen = false;
 	const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-	details.querySelector("summary").addEventListener("click", (event) => {
+	details.querySelector("summary")!.addEventListener("click", (event) => {
 		if (!details.animate) return;
 		event.preventDefault();
 
@@ -98,14 +111,15 @@ const animateAdvancedSettings = (details) => {
 	});
 };
 
-const renderChart = async (data, options) => {
-	const { snapdom } = await import("https://esm.sh/@zumer/snapdom@3.8.3").catch(
-		() => {
-			throw new Error("Couldn’t load the chart renderer. Please try again");
-		},
-	);
-	const template = document.getElementById("chart-template");
-	const chart = template.content.firstElementChild.cloneNode(true);
+const renderChart = async (data: ChartEntry[], options: ChartOptions) => {
+	const { snapdom } = await import("@zumer/snapdom").catch(() => {
+		throw new Error("Couldn’t load the chart renderer. Please try again");
+	});
+	const template =
+		document.querySelector<HTMLTemplateElement>("#chart-template")!;
+	const chart = template.content
+		.querySelector("ul")!
+		.cloneNode(true) as HTMLUListElement;
 	for (const { label, tier } of data) {
 		const row = chart.children[tier];
 		if (!row) throw new Error("The chart service returned an invalid tier");
@@ -134,7 +148,7 @@ const renderChart = async (data, options) => {
 	document.body.append(chart);
 	try {
 		await document.fonts.ready;
-		for (const row of chart.children) {
+		for (const row of chart.querySelectorAll("li")) {
 			for (
 				let size = 21;
 				size >= 11 && row.scrollHeight > row.clientHeight;
@@ -150,31 +164,49 @@ const renderChart = async (data, options) => {
 	}
 };
 
-const handleSubmit = async (e) => {
+const handleSubmit = async (e: SubmitEvent) => {
 	e.preventDefault();
-	const form = e.currentTarget;
-	if (form.elements.namedItem("submit").disabled) return;
-	const { media_mode, steam_profile, ...options } = Object.fromEntries(
-		new FormData(form),
-	);
-	if (media_mode) options.mode = media_mode;
+	const form = e.currentTarget as HTMLFormElement;
+	if (form.querySelector<HTMLButtonElement>("#submit")!.disabled) return;
+	const fields = new FormData(form);
+	const text = (name: string) => fields.get(name)?.toString() ?? "";
+	const options: ChartOptions = {
+		provider: text("provider"),
+		user: text("user"),
+		mode: text("media_mode") || text("mode"),
+		period: text("period"),
+		amount: text("amount"),
+		selection: text("selection"),
+		exclude: text("exclude"),
+		filter: fields.has("filter"),
+		title_language: text("title_language"),
+		separate_seasons: fields.has("separate_seasons"),
+		include_movies: fields.has("include_movies"),
+		include_specials: fields.has("include_specials"),
+		include_ovas: fields.has("include_ovas"),
+		border_color: text("border_color"),
+		border_width: text("border_width"),
+		hide_outer_border: fields.has("hide_outer_border"),
+		hide_tier_dividers: fields.has("hide_tier_dividers"),
+		show_tier_labels: fields.has("show_tier_labels"),
+	};
 	if (options.provider === "steam") {
-		options.user = steam_profile;
+		options.user = text("steam_profile");
 		options.mode = "games";
 	}
-	document.getElementById("error").textContent = "";
+	document.getElementById("error")!.textContent = "";
 	setLoading(form, true);
 
-	let data;
+	let data: ChartEntry[];
 	try {
 		data = await getData(options);
 		const image = await renderChart(data, options);
-		const preview = document.getElementById("chart-preview");
+		const preview = document.querySelector<HTMLImageElement>("#chart-preview")!;
 		const previousUrl = preview.src;
 		preview.src = URL.createObjectURL(image);
 		if (previousUrl.startsWith("blob:")) URL.revokeObjectURL(previousUrl);
 		document
-			.getElementById("result-screen")
+			.getElementById("result-screen")!
 			.classList.toggle("show-tier-labels", Boolean(options.show_tier_labels));
 	} catch (error) {
 		setError(error);
@@ -186,7 +218,7 @@ const handleSubmit = async (e) => {
 	showScreen("result-screen");
 
 	track("iceberg_generated", {
-		provider: options.provider,
+		provider: options.provider ?? "lastfm",
 		chart_type: options.mode,
 		...(options.period && { period: options.period }),
 		...(options.selection && { selection: options.selection }),
@@ -194,41 +226,55 @@ const handleSubmit = async (e) => {
 	});
 };
 
-window.addEventListener("load", () => {
-	const form = document.getElementById("form");
-	const provider = form.elements.namedItem("provider");
-	const mode = form.elements.namedItem("mode");
-	const mediaMode = form.elements.namedItem("media_mode");
-	const amount = form.elements.namedItem("amount");
-	const providerOptions = form.querySelectorAll("[data-chart-options]");
-	const username = form.elements.namedItem("user");
-	const steamProfile = form.elements.namedItem("steam_profile");
+document.addEventListener("DOMContentLoaded", () => {
+	const form = document.querySelector<HTMLFormElement>("#form")!;
+	const provider =
+		document.querySelector<HTMLSelectElement>(".title-provider")!;
+	const mode = form.querySelector<HTMLSelectElement>('[name="mode"]')!;
+	const mediaMode = form.querySelector<HTMLSelectElement>(
+		'[name="media_mode"]',
+	)!;
+	const amount = form.querySelector<HTMLInputElement>('[name="amount"]')!;
+	const providerOptions = form.querySelectorAll<HTMLLabelElement>(
+		"[data-chart-options]",
+	);
+	const username = form.querySelector<HTMLInputElement>('[name="user"]')!;
+	const steamProfile = form.querySelector<HTMLInputElement>(
+		'[name="steam_profile"]',
+	)!;
 	form.addEventListener("submit", handleSubmit);
 
-	const advanced = form.querySelector(".advanced-settings");
+	const advanced =
+		form.querySelector<HTMLDetailsElement>(".advanced-settings")!;
 	animateAdvancedSettings(advanced);
-	const reset = form.querySelector(".reset-customization");
+	const reset = form.querySelector<HTMLButtonElement>(".reset-customization")!;
 	const defaults = [
-		...advanced.querySelectorAll("input, select, textarea"),
+		...advanced.querySelectorAll<
+			HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+		>("input, select, textarea"),
 	].map((control) => {
-		if (control.type === "checkbox") return [control, control.defaultChecked];
+		if (control instanceof HTMLInputElement && control.type === "checkbox") {
+			return { control, checked: control.defaultChecked };
+		}
 		if (control instanceof HTMLSelectElement) {
 			const option =
-				control.querySelector("option[selected]") ?? control.options[0];
-			return [control, option?.value ?? ""];
+				control.querySelector<HTMLOptionElement>("option[selected]") ??
+				control.options[0];
+			return { control, value: option?.value ?? "" };
 		}
-		return [control, control.defaultValue];
+		return { control, value: control.defaultValue };
 	});
 	const updateReset = () => {
 		reset.hidden = !defaults.some(
-			([control, value]) =>
-				!control.closest("label[hidden]") &&
-				(control.type === "checkbox" ? control.checked : control.value) !==
-					value,
+			(setting) =>
+				!setting.control.closest("label[hidden]") &&
+				(setting.checked !== undefined
+					? setting.control.checked !== setting.checked
+					: setting.control.value !== setting.value),
 		);
 	};
 	const updateProviderOptions = () => {
-		let visibleOptions;
+		let visibleOptions: string[];
 		switch (provider.value) {
 			case "steam":
 				visibleOptions = ["steam"];
@@ -240,31 +286,34 @@ window.addEventListener("load", () => {
 				visibleOptions = ["username", "music", mode.value];
 		}
 		for (const label of providerOptions) {
-			label.hidden = !visibleOptions.includes(label.dataset.chartOptions);
-			label.control.disabled = label.hidden;
+			label.hidden = !visibleOptions.includes(label.dataset.chartOptions ?? "");
+			if (label.control && "disabled" in label.control)
+				label.control.disabled = label.hidden;
 		}
 		const max = visibleOptions.includes("artists") ? 100 : 50;
-		amount.max = max;
+		amount.max = String(max);
 		if (amount.valueAsNumber > max) amount.valueAsNumber = max;
 		updateReset();
 	};
 	advanced.addEventListener("input", updateReset);
 	reset.addEventListener("click", () => {
-		for (const [control, value] of defaults) {
+		for (const setting of defaults) {
+			const { control } = setting;
 			if (control.closest("label[hidden]")) continue;
-			if (control.type === "checkbox") {
-				control.checked = value;
+			if (setting.checked !== undefined) {
+				setting.control.checked = setting.checked;
 			} else {
-				control.value = value;
+				control.value = setting.value;
 			}
 		}
-		advanced.querySelector("summary").focus();
+		advanced.querySelector("summary")!.focus();
 		updateReset();
 	});
 
 	try {
 		const savedProvider = localStorage.getItem("iceberg:provider");
 		if (
+			savedProvider !== null &&
 			[...provider.options].some((option) => option.value === savedProvider)
 		) {
 			provider.value = savedProvider;
@@ -295,8 +344,8 @@ window.addEventListener("load", () => {
 		} catch {}
 	});
 
-	const button = document.getElementById("download");
+	const button = document.getElementById("download")!;
 	button.addEventListener("click", downloadJPG);
 
-	document.getElementById("back").addEventListener("click", handleBack);
+	document.getElementById("back")!.addEventListener("click", handleBack);
 });

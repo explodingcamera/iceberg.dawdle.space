@@ -235,6 +235,9 @@ document.addEventListener("DOMContentLoaded", () => {
 		'[name="media_mode"]',
 	)!;
 	const amount = form.querySelector<HTMLInputElement>('[name="amount"]')!;
+	const providerDescriptions = document.querySelectorAll<HTMLSpanElement>(
+		"[data-provider-description]",
+	);
 	const providerOptions = form.querySelectorAll<HTMLLabelElement>(
 		"[data-chart-options]",
 	);
@@ -274,6 +277,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		);
 	};
 	const updateProviderOptions = () => {
+		for (const description of providerDescriptions) {
+			description.hidden =
+				description.dataset.providerDescription !== provider.value;
+		}
 		let visibleOptions: string[];
 		switch (provider.value) {
 			case "steam":

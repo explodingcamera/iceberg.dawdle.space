@@ -24,7 +24,7 @@
       content="Make a downloadable iceberg chart from Last.fm or ListenBrainz listening stats, your AniList anime or manga list, or your Steam games."
     />
     <meta property="og:title" content="Iceberg Chart Generator for Last.fm, AniList &amp; Steam" />
-    <meta property="og:site_name" content="dawdle.space" />
+    <meta property="og:site_name" content="Iceberg Chart Generator" />
     <meta name="application-name" content="Iceberg Chart Generator" />
     <meta property="og:url" content="https://iceberg.dawdle.space/" />
     <meta property="og:type" content="website" />
@@ -35,20 +35,22 @@
       content="Make a downloadable iceberg chart from Last.fm or ListenBrainz listening stats, your AniList anime or manga list, or your Steam games."
     />
     <link rel="stylesheet" href="/src/style.css" />
-    <link rel="preconnect" href="https://fonts.bunny.net" />
-    <link
-      href="https://fonts.bunny.net/css?family=dm-mono:300,500"
-      rel="stylesheet"
-    />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
+        "@type": "WebSite",
+        "name": "Iceberg Chart Generator",
+        "url": "https://iceberg.dawdle.space/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
         "name": "Iceberg Chart Generator",
         "url": "https://iceberg.dawdle.space/",
         "description": "Make a downloadable iceberg chart from Last.fm or ListenBrainz listening stats, your AniList anime or manga list, or your Steam games.",
         "applicationCategory": "EntertainmentApplication",
-        "operatingSystem": "Web",
         "isAccessibleForFree": true,
         "creator": {
           "@type": "Organization",
@@ -89,9 +91,11 @@
             rel="noopener"
             >iceberg chart</a
           >
-          from Last.fm or ListenBrainz listening stats, your AniList anime or
-          manga list, or your Steam games. The most popular entries appear at
-          the top, and the most obscure ones go at the bottom.
+          <span data-provider-description="lastfm">from your top artists, albums, or tracks on Last.fm.</span>
+          <span data-provider-description="listenbrainz" hidden>from your top artists, albums, or tracks on ListenBrainz.</span>
+          <span data-provider-description="anilist" hidden>from the anime or manga you’ve completed on AniList.</span>
+          <span data-provider-description="steam" hidden>from the games you’ve played on Steam.</span>
+          The most popular entries appear at the top, and the most obscure ones go at the bottom.
         </p>
         <form id="form">
           <fieldset>

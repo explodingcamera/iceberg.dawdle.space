@@ -1,3 +1,6 @@
+@import "@fontsource/dm-mono/300.css";
+@import "@fontsource/dm-mono/500.css";
+
 * {
 	font-family: "DM Mono", monospace;
 }

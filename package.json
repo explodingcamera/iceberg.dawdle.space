@@ -10,7 +10,7 @@
 	},
 	"dependencies": {
 		"@fontsource/dm-mono": "^5.3.1",
-		"@liwan.dev/tracker": "^1.8.1",
+		"@liwan.dev/tracker": "^1.8.2",
 		"@zumer/snapdom": "3.10.2"
 	},
 	"devDependencies": {

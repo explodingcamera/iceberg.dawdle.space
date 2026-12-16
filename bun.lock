@@ -6,7 +6,7 @@
       "name": "lastfm-iceberg",
       "dependencies": {
         "@fontsource/dm-mono": "^5.3.1",
-        "@liwan.dev/tracker": "^1.8.1",
+        "@liwan.dev/tracker": "^1.8.2",
         "@zumer/snapdom": "3.10.2",
       },
       "devDependencies": {
@@ -19,7 +19,7 @@
   "packages": {
     "@fontsource/dm-mono": ["@fontsource/dm-mono@5.3.1", "", {}, "sha512-yoXra+9ITIeHYnFfAxL99LyS3kbDsELwTDeO4V4S9NejRdZotGggEz40tr/a6zg0CO/pvLqw1FoySRgicng6Wg=="],
 
-    "@liwan.dev/tracker": ["@liwan.dev/tracker@1.8.1", "", {}, "sha512-ZAzdrwUarTaUCNKdQPcR7WILQvi/mjAnjo2C0kLao272pYCJQCvCRh5yffi7+Y2jHXTEbhV6oQc6RKfW67AehA=="],
+    "@liwan.dev/tracker": ["@liwan.dev/tracker@1.8.2", "", {}, "sha512-2ZUoUcSpOfkLGgA/7qWvjsyUNRfEWpaxndKGfwH1aHTq9MPWzfOsG3XJeh/OMF8sXSJMRRyh5S/YcQXqONWRNQ=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.162.0", "", {}, "sha512-SVukuGasuFVkkizEZzNKauDslMfxkN7zxH/62XF81EBwOutSbuiR+ZfhUNB5ub3qPou2Wdr0Pho2Q5fGal2hLQ=="],
 
